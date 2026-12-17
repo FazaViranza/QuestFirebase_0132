@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.p14"
+    namespace = "com.example.firebase_act11"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.p14"
+        applicationId = "com.example.firebase_act11"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -45,18 +45,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-
-    // Firebase
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.analytics)
-    implementation(libs.coroutines.play.services)
-    //navigasi
-    implementation(libs.navigation.compose)
-    //viewmodel
-    implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.lifecycle.runtime.compose)
-
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -64,4 +52,15 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.analytics)
+    implementation(libs.coroutines.play.services)
+    // navigasi
+    implementation(libs.navigation.compose)
+    // viewmodel
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation("androidx.compose.material:material-icons-extended")
 }
