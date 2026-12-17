@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.firebase_act11"
+    namespace = "com.example.p14"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.firebase_act11"
+        applicationId = "com.example.p14"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
