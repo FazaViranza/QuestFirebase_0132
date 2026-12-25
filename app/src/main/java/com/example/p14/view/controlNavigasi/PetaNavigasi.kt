@@ -1,4 +1,3 @@
-
 package com.example.p14.view.controlNavigasi
 
 import androidx.compose.runtime.Composable
@@ -42,20 +41,20 @@ fun HostNavigasi(
         composable(DestinasiHome.route) {
             HomeScreen(
                 navigateToItemEntry = {
-                    navController.navigate(DestinasiEntry.route)
+                    navController.navigate(DestinasiEntry.route) { launchSingleTop = true }
                 },
                 navigateToItemUpdate = { id ->
                     navController.navigate(
                         "${DestinasiDetail.route}/$id"
-                    )
+                    ) { launchSingleTop = true }
                 }
             )
         }
 
-        composable(DestinasiEntry.route) {
+        composable(DestinasiEntry.route) { entry ->
             EntrySiswaScreen(
                 navigateBack = {
-                    navController.popBackStack()
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
                 }
             )
         }
@@ -67,15 +66,15 @@ fun HostNavigasi(
                     type = NavType.LongType
                 }
             )
-        ) {
+        ) { entry ->
             DetailSiswaScreen(
                 navigateToEditItem = { id ->
                     navController.navigate(
                         "${DestinasiEdit.route}/$id"
-                    )
+                    ) { launchSingleTop = true }
                 },
                 navigateBack = {
-                    navController.popBackStack()
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
                 }
             )
         }
@@ -87,13 +86,13 @@ fun HostNavigasi(
                     type = NavType.LongType
                 }
             )
-        ) {
+        ) { entry ->
             EditSiswaScreen(
                 navigateBack = {
-                    navController.popBackStack()
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
                 },
                 onNavigateUp = {
-                    navController.navigateUp()
+                    if (navController.currentBackStackEntry == entry) navController.navigateUp()
                 }
             )
         }
