@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.p14.modeldata.Siswa
 import com.example.p14.repositori.RepositorySiswa
 import com.example.p14.view.route.DestinasiDetail
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 sealed interface StatusUIDetail {
@@ -22,36 +23,56 @@ class DetailViewModel(
     private val repositorySiswa: RepositorySiswa
 ) : ViewModel() {
 
-    private val idSiswa: Long = checkNotNull(savedStateHandle[DestinasiDetail.itemIdArg])
-
-    var statusUIDetail: StatusUIDetail by mutableStateOf(StatusUIDetail.Loading)
+    var sibuk by mutableStateOf(false)
+        private set
+    var selesai by mutableStateOf(false)
+        private set
+    var pesan by mutableStateOf<String?>(null)
         private set
 
-    init {
-        getSatuSiswa()
-    }
+    private val idSiswa = checkNotNull(savedStateHandle.get<Long>(DestinasiDetail.itemIdArg))
+    var statusUIDetail: StatusUIDetail by mutableStateOf(StatusUIDetail.Loading)
+        private set
+    private var pemuatan: kotlinx.coroutines.Job? = null
 
     fun getSatuSiswa() {
-        viewModelScope.launch {
-            statusUIDetail = StatusUIDetail.Loading
-            statusUIDetail = try {
-                val data = repositorySiswa.getSatuSiswa(idSiswa)
-                if (data != null) {
-                    StatusUIDetail.Success(data)
+        if (sibuk || selesai) return
+        pesan = null
+        pemuatan?.cancel()
+        statusUIDetail = StatusUIDetail.Loading
+        pemuatan = viewModelScope.launch {
+            try {
+                val siswa = repositorySiswa.getSatuSiswa(idSiswa)
+                if (siswa == null) {
+                    pesan = "Siswa tidak ditemukan."
+                    statusUIDetail = StatusUIDetail.Error
                 } else {
-                    StatusUIDetail.Error
+                    statusUIDetail = StatusUIDetail.Success(siswa)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                StatusUIDetail.Error
+                pesan = "Gagal memuat siswa. Periksa koneksi dan izin Firestore."
+                statusUIDetail = StatusUIDetail.Error
             }
         }
     }
 
-    suspend fun hapusSatuSiswa() {
-        try {
-            repositorySiswa.hapusSatuSiswa(idSiswa)
-        } catch (e: Exception) {
-            // Tangani error jika diperlukan
+    fun hapusSatuSiswa() {
+        if (sibuk || selesai || statusUIDetail !is StatusUIDetail.Success) return
+        sibuk = true
+        pesan = null
+        viewModelScope.launch {
+            try {
+                repositorySiswa.hapusSatuSiswa(idSiswa)
+                selesai = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                pesan = "Gagal menghapus data. Periksa koneksi dan izin Firestore."
+            } finally {
+                sibuk = false
+            }
         }
     }
 }
