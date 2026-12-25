@@ -1,8 +1,9 @@
-
 package com.example.p14.repositori
 
 import com.example.p14.modeldata.Siswa
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.UUID
 import kotlinx.coroutines.tasks.await
 
 interface RepositorySiswa {
@@ -14,91 +15,49 @@ interface RepositorySiswa {
 }
 
 class FirebaseRepositorySiswa : RepositorySiswa {
-    private val db = FirebaseFirestore.getInstance()
-    private val collection = db.collection("siswa")
+    private val collection = FirebaseFirestore.getInstance().collection("siswa")
+
+    private fun DocumentSnapshot.asSiswa() = Siswa(
+        id = requireNotNull(getLong("id")) { "ID siswa tidak tersedia" },
+        nama = getString("nama").orEmpty(),
+        alamat = getString("alamat").orEmpty(),
+        telpon = getString("telpon") ?: getString("telepon").orEmpty()
+    )
+
+    private fun Siswa.fields(): Map<String, Any> = mapOf(
+        "nama" to nama.trim(),
+        "alamat" to alamat.trim(),
+        "telpon" to telpon.trim()
+    )
+
+    private suspend fun cari(id: Long): DocumentSnapshot? {
+        val docs = collection.whereEqualTo("id", id).limit(2L).get().await().documents
+        check(docs.size <= 1) { "ID siswa ganda. Periksa data di Firestore." }
+        return docs.singleOrNull()
+    }
 
     override suspend fun getDataSiswa(): List<Siswa> {
-        return try {
-            collection.get().await().documents.map { doc ->
-                Siswa(
-                    id = doc.getLong("id") ?: 0L,
-                    nama = doc.getString("nama") ?: "",
-                    alamat = doc.getString("alamat") ?: "",
-                    telpon = doc.getString("telpon") ?: ""
-                )
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        val daftar = collection.get().await().documents.map { it.asSiswa() }
+        check(daftar.distinctBy { it.id }.size == daftar.size) { "ID siswa ganda" }
+        return daftar
     }
 
     override suspend fun postDataSiswa(siswa: Siswa) {
-        val docRef = if (siswa.id == 0L) {
-            collection.document()
-        } else {
-            collection.document(siswa.id.toString())
-        }
-
-        val idSiswa = siswa.id.takeIf { it != 0L }
-            ?: docRef.id.hashCode().toLong()
-
-        val data = hashMapOf(
-            "id" to idSiswa,
-            "nama" to siswa.nama,
-            "alamat" to siswa.alamat,
-            "telpon" to siswa.telpon
-        )
-
-        docRef.set(data).await()
+        val id = UUID.randomUUID().mostSignificantBits and Long.MAX_VALUE
+        collection.document().set(siswa.fields() + ("id" to id)).await()
     }
 
-    override suspend fun getSatuSiswa(id: Long): Siswa? {
-        return try {
-            val query = collection
-                .whereEqualTo("id", id)
-                .get()
-                .await()
-
-            query.documents.firstOrNull()?.let { doc ->
-                Siswa(
-                    id = doc.getLong("id") ?: 0L,
-                    nama = doc.getString("nama") ?: "",
-                    alamat = doc.getString("alamat") ?: "",
-                    telpon = doc.getString("telpon") ?: ""
-                )
-            }
-        } catch (e: Exception) {
-            println("Gagal baca data siswa: ${e.message}")
-            null
-        }
-    }
+    override suspend fun getSatuSiswa(id: Long): Siswa? = cari(id)?.asSiswa()
 
     override suspend fun editSatuSiswa(id: Long, siswa: Siswa) {
-        val docQuery = collection
-            .whereEqualTo("id", id)
-            .get()
-            .await()
-
-        val docId = docQuery.documents.firstOrNull()?.id ?: return
-
-        val data = mapOf(
-            "id" to id,
-            "nama" to siswa.nama,
-            "alamat" to siswa.alamat,
-            "telpon" to siswa.telpon
-        )
-
-        collection.document(docId).set(data).await()
+        val doc = checkNotNull(cari(id)) { "Siswa tidak ditemukan" }
+        val data = siswa.fields().toMutableMap()
+        if (doc.contains("telepon")) data["telepon"] = siswa.telpon.trim()
+        doc.reference.update(data).await()
     }
 
     override suspend fun hapusSatuSiswa(id: Long) {
-        val docQuery = collection
-            .whereEqualTo("id", id)
-            .get()
-            .await()
-
-        val docId = docQuery.documents.firstOrNull()?.id ?: return
-
-        collection.document(docId).delete().await()
+        val doc = checkNotNull(cari(id)) { "Siswa tidak ditemukan" }
+        doc.reference.delete().await()
     }
 }
