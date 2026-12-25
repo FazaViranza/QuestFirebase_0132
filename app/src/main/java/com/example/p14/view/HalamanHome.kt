@@ -1,10 +1,9 @@
-
 package com.example.p14.view
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +18,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,9 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.p14.R
 import com.example.p14.modeldata.Siswa
@@ -52,6 +53,7 @@ fun HomeScreen(
         factory = PenyediaViewModel.Factory
     )
 ) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.loadSiswa() }
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -85,7 +87,7 @@ fun HomeScreen(
             statusUiSiswa = viewModel.statusUiSiswa,
             onSiswaClick = navigateToItemUpdate,
             retryAction = viewModel::loadSiswa,
-            modifier = modifier
+            modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         )
@@ -106,7 +108,9 @@ fun HomeBody(
         when (statusUiSiswa) {
             is StatusUiSiswa.Loading -> LoadingScreen()
 
-            is StatusUiSiswa.Success -> DaftarSiswa(
+            is StatusUiSiswa.Success -> if (statusUiSiswa.siswa.isEmpty()) {
+                Text("Belum ada siswa. Tekan + untuk menambah.", Modifier.padding(16.dp))
+            } else DaftarSiswa(
                 itemSiswa = statusUiSiswa.siswa,
                 onSiswaClick = {
                     onSiswaClick(it.id)
@@ -115,7 +119,7 @@ fun HomeBody(
 
             is StatusUiSiswa.Error -> ErrorScreen(
                 retryAction,
-                modifier = modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
@@ -123,11 +127,7 @@ fun HomeBody(
 
 @Composable
 fun LoadingScreen(modifier: Modifier = Modifier) {
-    Image(
-        modifier = modifier.size(200.dp),
-        painter = painterResource(R.drawable.loadingg),
-        contentDescription = stringResource(R.string.loading)
-    )
+    CircularProgressIndicator(modifier = modifier.padding(24.dp).size(40.dp))
 }
 
 @Composable
@@ -157,7 +157,7 @@ fun DaftarSiswa(
     onSiswaClick: (Siswa) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(modifier = modifier) {
+    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 96.dp)) {
         items(
             items = itemSiswa,
             key = { it.id }

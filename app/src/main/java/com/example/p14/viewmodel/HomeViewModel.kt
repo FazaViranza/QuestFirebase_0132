@@ -7,8 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.p14.modeldata.Siswa
 import com.example.p14.repositori.RepositorySiswa
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 sealed interface StatusUiSiswa {
     data class Success(val siswa: List<Siswa> = listOf()) : StatusUiSiswa
@@ -20,19 +21,17 @@ class HomeViewModel(private val repositorySiswa: RepositorySiswa): ViewModel() {
     var statusUiSiswa: StatusUiSiswa by mutableStateOf(StatusUiSiswa.Loading)
         private set
 
-    init {
-        loadSiswa()
-    }
+    private var pemuatan: Job? = null
 
-    fun loadSiswa(){
-        viewModelScope.launch {
+    fun loadSiswa() {
+        pemuatan?.cancel()
+        pemuatan = viewModelScope.launch {
             statusUiSiswa = StatusUiSiswa.Loading
             statusUiSiswa = try {
                 StatusUiSiswa.Success(repositorySiswa.getDataSiswa())
-            } catch (e: IOException){
-                StatusUiSiswa.Error
-            }
-            catch (e: Exception){
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception){
                 StatusUiSiswa.Error
             }
         }
