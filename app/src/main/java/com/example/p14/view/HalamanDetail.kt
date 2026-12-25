@@ -1,149 +1,249 @@
 package com.example.p14.view
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.p14.R
-import com.example.p14.modeldata.DetailSiswa
-import com.example.p14.modeldata.UIStateSiswa
-import com.example.p14.view.route.DestinasiEntry
-import com.example.p14.viewmodel.EntryViewModel
+import com.example.p14.modeldata.Siswa
+import com.example.p14.view.route.DestinasiDetail
+import com.example.p14.viewmodel.DetailViewModel
 import com.example.p14.viewmodel.PenyediaViewModel
+import com.example.p14.viewmodel.StatusUIDetail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EntrySiswaScreen(
+fun DetailSiswaScreen(
+    navigateToEditItem: (Long) -> Unit,
     navigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: EntryViewModel = viewModel(factory = PenyediaViewModel.Factory)
+    viewModel: DetailViewModel = viewModel(
+        factory = PenyediaViewModel.Factory
+    )
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.getSatuSiswa()
+    }
+
     LaunchedEffect(viewModel.selesai) {
         if (viewModel.selesai) navigateBack()
     }
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    val status = viewModel.statusUIDetail
+
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier,
         topBar = {
             SiswaTopAppBar(
-                title = stringResource(DestinasiEntry.titleRes),
+                title = stringResource(DestinasiDetail.titleRes),
                 canNavigateBack = true,
-                navigateUp = navigateBack,
-                scrollBehavior = scrollBehavior
+                navigateUp = navigateBack
             )
+        },
+        floatingActionButton = {
+            if (
+                status is StatusUIDetail.Success &&
+                !viewModel.sibuk &&
+                !viewModel.selesai
+            ) {
+                FloatingActionButton(
+                    onClick = {
+                        navigateToEditItem(status.satusiswa.id)
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit Siswa"
+                    )
+                }
+            }
         }
     ) { innerPadding ->
-
-        EntrySiswaBody(
-            uiStateSiswa = viewModel.uiStateSiswa,
-            onSiswaValueChange = viewModel::updateUiState,
-            onSaveClick = viewModel::addSiswa,
+        BodyDetailDataSiswa(
+            statusUIDetail = status,
+            onDelete = viewModel::hapusSatuSiswa,
+            onRetry = viewModel::getSatuSiswa,
             sibuk = viewModel.sibuk || viewModel.selesai,
             pesan = viewModel.pesan,
             modifier = Modifier
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .fillMaxWidth()
         )
     }
 }
 
 @Composable
-fun EntrySiswaBody(
-    uiStateSiswa: UIStateSiswa,
-    onSiswaValueChange: (DetailSiswa) -> Unit,
-    onSaveClick: () -> Unit,
-    sibuk: Boolean = false,
-    pesan: String? = null,
+private fun BodyDetailDataSiswa(
+    statusUIDetail: StatusUIDetail,
+    onDelete: () -> Unit,
+    onRetry: () -> Unit,
+    sibuk: Boolean,
+    pesan: String?,
     modifier: Modifier = Modifier
 ) {
+    var deleteConfirmationRequired by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     Column(
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.padding_large)),
-        modifier = modifier.padding(dimensionResource(id = R.dimen.padding_medium))
+        modifier = modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        FormTambahSiswa(
-            detailSiswa = uiStateSiswa.detailSiswa,
-            onValueChange = onSiswaValueChange,
-            enabled = !sibuk,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (pesan != null) Text(pesan, color = MaterialTheme.colorScheme.error)
-        Button(
-            onClick = onSaveClick,
-            enabled = uiStateSiswa.isEntryValid && !sibuk,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (sibuk) "Menyimpan…" else stringResource(R.string.btn_submit))
+        when (statusUIDetail) {
+            is StatusUIDetail.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            is StatusUIDetail.Error -> {
+                Text(
+                    text = pesan ?: "Gagal memuat data siswa.",
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                Button(onClick = onRetry) {
+                    Text("Coba Lagi")
+                }
+            }
+
+            is StatusUIDetail.Success -> {
+                DetailDataSiswa(
+                    siswa = statusUIDetail.satusiswa,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (pesan != null) {
+                    Text(
+                        text = pesan,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        deleteConfirmationRequired = true
+                    },
+                    enabled = !sibuk,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (sibuk) "Menghapus..." else "Hapus"
+                    )
+                }
+            }
+        }
+
+        if (deleteConfirmationRequired) {
+            DeleteConfirmationDialog(
+                onDeleteConfirm = {
+                    deleteConfirmationRequired = false
+                    onDelete()
+                },
+                onDeleteCancel = {
+                    deleteConfirmationRequired = false
+                }
+            )
         }
     }
 }
 
 @Composable
-fun FormTambahSiswa(
-    detailSiswa: DetailSiswa,
-    modifier: Modifier = Modifier,
-    onValueChange: (DetailSiswa) -> Unit = {},
-    enabled: Boolean = true
+fun DetailDataSiswa(
+    siswa: Siswa,
+    modifier: Modifier = Modifier
 ) {
-    Column(
+    Card(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.padding_medium))
+        colors = CardDefaults.cardColors(
+            containerColor =
+                MaterialTheme.colorScheme.primaryContainer,
+            contentColor =
+                MaterialTheme.colorScheme.onPrimaryContainer
+        )
     ) {
-        OutlinedTextField(
-            value = detailSiswa.nama,
-            onValueChange = { onValueChange(detailSiswa.copy(nama = it)) },
-            label = { Text(stringResource(R.string.nama)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = detailSiswa.alamat,
-            onValueChange = { onValueChange(detailSiswa.copy(alamat = it)) },
-            label = { Text(stringResource(R.string.alamat)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = detailSiswa.telpon,
-            onValueChange = { onValueChange(detailSiswa.copy(telpon = it)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            label = { Text(text = stringResource(R.string.telpon)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = enabled,
-            singleLine = true
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            BarisDetailData(
+                label = "Nama Siswa",
+                nilai = siswa.nama
+            )
 
-        if (enabled) {
-            Text(
-                text = stringResource(R.string.required_field),
-                modifier = Modifier.padding(start = dimensionResource(id = R.dimen.padding_medium))
+            BarisDetailData(
+                label = "Alamat Siswa",
+                nilai = siswa.alamat
+            )
+
+            BarisDetailData(
+                label = "No. Telepon",
+                nilai = siswa.telpon
             )
         }
-        HorizontalDivider(
-            thickness = dimensionResource(R.dimen.padding_small),
-            modifier = Modifier.padding(bottom = dimensionResource(id = R.dimen.padding_medium))
+    }
+}
+
+@Composable
+private fun BarisDetailData(
+    label: String,
+    nilai: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f)
+        )
+
+        Text(
+            text = nilai,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
         )
     }
+}
+
+@Composable
+private fun DeleteConfirmationDialog(
+    onDeleteConfirm: () -> Unit,
+    onDeleteCancel: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDeleteCancel,
+        title = {
+            Text("Perhatian")
+        },
+        text = {
+            Text("Apakah Anda yakin ingin menghapus data ini?")
+        },
+        dismissButton = {
+            TextButton(onClick = onDeleteCancel) {
+                Text("Tidak")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDeleteConfirm) {
+                Text("Ya")
+            }
+        }
+    )
 }

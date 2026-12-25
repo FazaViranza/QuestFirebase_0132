@@ -8,15 +8,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.dimensionResource
@@ -29,7 +29,6 @@ import com.example.p14.modeldata.UIStateSiswa
 import com.example.p14.view.route.DestinasiEntry
 import com.example.p14.viewmodel.EntryViewModel
 import com.example.p14.viewmodel.PenyediaViewModel
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +37,9 @@ fun EntrySiswaScreen(
     modifier: Modifier = Modifier,
     viewModel: EntryViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(viewModel.selesai) {
+        if (viewModel.selesai) navigateBack()
+    }
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -55,12 +56,9 @@ fun EntrySiswaScreen(
         EntrySiswaBody(
             uiStateSiswa = viewModel.uiStateSiswa,
             onSiswaValueChange = viewModel::updateUiState,
-            onSaveClick = {
-                coroutineScope.launch {
-                    viewModel.addSiswa()
-                    navigateBack()
-                }
-            },
+            onSaveClick = viewModel::addSiswa,
+            sibuk = viewModel.sibuk || viewModel.selesai,
+            pesan = viewModel.pesan,
             modifier = Modifier
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
@@ -74,6 +72,8 @@ fun EntrySiswaBody(
     uiStateSiswa: UIStateSiswa,
     onSiswaValueChange: (DetailSiswa) -> Unit,
     onSaveClick: () -> Unit,
+    sibuk: Boolean = false,
+    pesan: String? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -83,15 +83,17 @@ fun EntrySiswaBody(
         FormTambahSiswa(
             detailSiswa = uiStateSiswa.detailSiswa,
             onValueChange = onSiswaValueChange,
+            enabled = !sibuk,
             modifier = Modifier.fillMaxWidth()
         )
+        if (pesan != null) Text(pesan, color = MaterialTheme.colorScheme.error)
         Button(
             onClick = onSaveClick,
-            enabled = uiStateSiswa.isEntryValid,
+            enabled = uiStateSiswa.isEntryValid && !sibuk,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.btn_submit))
+            Text(if (sibuk) "Menyimpan…" else stringResource(R.string.btn_submit))
         }
     }
 }
@@ -139,7 +141,7 @@ fun FormTambahSiswa(
                 modifier = Modifier.padding(start = dimensionResource(id = R.dimen.padding_medium))
             )
         }
-        Divider(
+        HorizontalDivider(
             thickness = dimensionResource(R.dimen.padding_small),
             modifier = Modifier.padding(bottom = dimensionResource(id = R.dimen.padding_medium))
         )
